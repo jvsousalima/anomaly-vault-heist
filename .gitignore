@@ -1,0 +1,5 @@
+﻿.superpowers/
+*.rbxl.lock
+*.blend1
+tmp/
+tools/lune/
