@@ -1,10 +1,14 @@
 --!strict
 -- BlenderMeshLoader.luau
 -- Builds Roblox MeshPart Models from BlenderMeshData specs via AssetService:CreateEditableMesh()
--- and idempotently populates ReplicatedStorage/Assets across Edit, Server, and Client contexts.
+-- and idempotently populates ReplicatedStorage/Assets (Edit/Server) or a client-local
+-- ClientBlenderAssets cache with runtime Client hydration for replicated EditableMesh models.
 
 local AssetService = game:GetService("AssetService")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 export type PartMeshSpec = {
 	Name: string,
@@ -40,6 +44,10 @@ export type AssetMeshSpec = {
 	Parts: { PartMeshSpec },
 }
 
+type PartTemplateMap = { [string]: MeshPart }
+
+local HYDRATE_TAG = "BlenderHydratable"
+
 local MATERIAL_MAP: { [string]: Enum.Material } = {
 	SmoothPlastic = Enum.Material.SmoothPlastic,
 	Metal = Enum.Material.Metal,
@@ -60,11 +68,21 @@ for i = 1, #B64_ALPHABET do
 	B64_DECODE[string.byte(B64_ALPHABET, i)] = i - 1
 end
 
+local function isClientRuntime(): boolean
+	return RunService:IsClient() and RunService:IsRunning()
+end
+
+local function getTemplateKey(category: string, key: string): string
+	return `{category}/{key}`
+end
+
 local function decodeBase64ToBuffer(encoded: string): buffer
 	local len = #encoded
 	if len == 0 then
 		return buffer.create(0)
 	end
+	assert(len % 4 == 0, `Invalid Base64 length ({len}): expected multiple of 4`)
+
 	local padding = 0
 	if string.sub(encoded, len, len) == "=" then
 		padding += 1
@@ -72,6 +90,8 @@ local function decodeBase64ToBuffer(encoded: string): buffer
 	if len >= 2 and string.sub(encoded, len - 1, len - 1) == "=" then
 		padding += 1
 	end
+	assert(padding == 0 or string.find(string.sub(encoded, 1, len - padding), "=", 1, true) == nil, "Invalid Base64 padding")
+
 	local outLen = (len // 4) * 3 - padding
 	local buf = buffer.create(outLen)
 	local outIdx = 0
@@ -82,6 +102,10 @@ local function decodeBase64ToBuffer(encoded: string): buffer
 		local b4 = string.byte(encoded, i + 3)
 		local c3 = if b3 == 61 then 0 else B64_DECODE[b3]
 		local c4 = if b4 == 61 then 0 else B64_DECODE[b4]
+		assert(
+			c1 ~= nil and c1 >= 0 and c2 ~= nil and c2 >= 0 and c3 ~= nil and c3 >= 0 and c4 ~= nil and c4 >= 0,
+			`Invalid Base64 character near index {i}`
+		)
 		local combined = bit32.bor(
 			bit32.lshift(c1, 18),
 			bit32.lshift(c2, 12),
@@ -136,6 +160,7 @@ local function createMeshPartFromGeometry(
 	collisionFidelity: Enum.CollisionFidelity
 ): MeshPart
 	local em = AssetService:CreateEditableMesh()
+	assert(em ~= nil, "AssetService:CreateEditableMesh returned nil (EditableMesh memory budget exceeded)")
 	local vertCount = #vertices // 3
 	local vertIds = table.create(vertCount)
 	local positions = table.create(vertCount)
@@ -181,12 +206,24 @@ local function createMeshPartFromGeometry(
 		em:SetFaceNormals(fid, { normalIds[fvi[1]], normalIds[fvi[2]], normalIds[fvi[3]] })
 	end
 
-	local meshPart = AssetService:CreateMeshPartAsync(Content.fromObject(em), {
+	-- Freeze into a memory-light FixedSize EditableMesh and destroy the heavy unbounded allocation
+	-- immediately so Client runtime stays well within Roblox's EditableMesh memory budget.
+	local activeEm: EditableMesh = em
+	local okFixed, fixedEm = pcall(function(): EditableMesh
+		return AssetService:CreateEditableMeshAsync(Content.fromObject(em), {
+			FixedSize = true,
+		})
+	end)
+	if okFixed and fixedEm ~= nil then
+		em:Destroy()
+		activeEm = fixedEm
+	end
+
+	local meshPart = AssetService:CreateMeshPartAsync(Content.fromObject(activeEm), {
 		CollisionFidelity = collisionFidelity,
 		RenderFidelity = Enum.RenderFidelity.Precise,
 	})
-	-- Keep the EditableMesh alive: Content.fromObject(em) binds MeshPart rendering directly to `em`,
-	-- so calling em:Destroy() clears its vertices and leaves the MeshPart invisible.
+	-- Keep `activeEm` alive: Content.fromObject(activeEm) binds MeshPart rendering to it.
 	return meshPart
 end
 
@@ -209,32 +246,61 @@ local function ensureFolderPath(root: Instance, pathSegments: { string }): Folde
 	return current :: Folder
 end
 
+local function meshPartNeedsHydration(meshPart: MeshPart): boolean
+	if meshPart.MeshContent.SourceType == Enum.ContentSourceType.None or meshPart.Size.Magnitude <= 0.01 then
+		return true
+	end
+	if meshPart.MeshContent.SourceType == Enum.ContentSourceType.Object then
+		local emObj = meshPart.MeshContent.Object
+		if emObj == nil or not emObj:IsA("EditableMesh") then
+			return true
+		end
+		local okVerts, verts = pcall(function()
+			return (emObj :: EditableMesh):GetVertices()
+		end)
+		if not okVerts or verts == nil or #(verts :: { number }) == 0 then
+			return true
+		end
+	end
+	return false
+end
+
 local function isModelComplete(existing: Instance?, spec: AssetMeshSpec): boolean
 	if existing == nil or not existing:IsA("Model") then
 		return false
 	end
-	if existing.PrimaryPart == nil then
+	local root = existing.PrimaryPart
+	if root == nil then
 		return false
+	end
+	if not CollectionService:HasTag(existing, HYDRATE_TAG) then
+		return false
+	end
+	if existing:GetAttribute("BlenderCategory") ~= spec.Category or existing:GetAttribute("BlenderKey") ~= spec.Name then
+		return false
+	end
+	if spec.Attachments ~= nil then
+		for _, attSpec in spec.Attachments do
+			local att = root:FindFirstChild(attSpec.Name)
+			if att == nil or not att:IsA("Attachment") then
+				return false
+			end
+		end
+	end
+	if spec.Attributes ~= nil then
+		for key, expectedVal in spec.Attributes do
+			if existing:GetAttribute(key) ~= expectedVal then
+				return false
+			end
+		end
 	end
 	for _, partSpec in spec.Parts do
 		local child = existing:FindFirstChild(partSpec.Name)
 		if child == nil or not child:IsA("MeshPart") then
 			return false
 		end
-		if child.MeshContent.SourceType == Enum.ContentSourceType.None or child.Size.Magnitude <= 0.01 then
+		if meshPartNeedsHydration(child) then
 			return false
-		end
-		if child.MeshContent.SourceType == Enum.ContentSourceType.Object then
-			local emObj = child.MeshContent.Object
-			if emObj == nil or not emObj:IsA("EditableMesh") then
-				return false
-			end
-			local okVerts, verts = pcall(function()
-				return (emObj :: EditableMesh):GetVertices()
-			end)
-			if not okVerts or verts == nil or #(verts :: { number }) == 0 then
-				return false
-			end
 		end
 	end
 	if spec.HelperParts ~= nil then
@@ -250,6 +316,81 @@ end
 
 local BlenderMeshLoader = {}
 local isEnsuring = false
+local clientAssetsRoot: Folder? = nil
+local clientTemplateCache: { [string]: PartTemplateMap } = {}
+local watchedModels: { [Model]: RBXScriptConnection } = {}
+local watchedAncestry: { [Instance]: RBXScriptConnection } = {}
+local hydratorStarted = false
+local hydratorConnection: RBXScriptConnection? = nil
+
+local function indexTemplateFolder(assetsFolder: Folder)
+	for _, desc in assetsFolder:GetDescendants() do
+		if desc:IsA("Model") then
+			local category = desc:GetAttribute("BlenderCategory")
+			local key = desc:GetAttribute("BlenderKey")
+			if type(category) == "string" and type(key) == "string" then
+				local map: PartTemplateMap = {}
+				for _, child in desc:GetChildren() do
+					if child:IsA("MeshPart") then
+						map[child.Name] = child
+					end
+				end
+				clientTemplateCache[getTemplateKey(category, key)] = map
+			end
+		end
+	end
+end
+
+local function hydrateMeshPart(meshPart: MeshPart, templatePart: MeshPart): boolean
+	if not meshPartNeedsHydration(meshPart) then
+		return false
+	end
+
+	local prevSize = meshPart.Size
+	local prevCFrame = meshPart.CFrame
+	local prevPivot = meshPart.PivotOffset
+
+	local okApply = pcall(function()
+		meshPart:ApplyMesh(templatePart)
+	end)
+	if okApply and not meshPartNeedsHydration(meshPart) then
+		meshPart.Size = if prevSize.Magnitude > 0.01 then prevSize else templatePart.Size
+		meshPart.PivotOffset = prevPivot
+		meshPart.CFrame = prevCFrame
+		return true
+	end
+
+	local replacement = templatePart:Clone()
+	replacement.Name = meshPart.Name
+	replacement.CFrame = prevCFrame
+	replacement.PivotOffset = prevPivot
+	replacement.Size = if prevSize.Magnitude > 0.01 then prevSize else templatePart.Size
+	replacement.Color = meshPart.Color
+	replacement.Material = meshPart.Material
+	replacement.MaterialVariant = meshPart.MaterialVariant
+	replacement.Transparency = meshPart.Transparency
+	replacement.Reflectance = meshPart.Reflectance
+	replacement.CastShadow = meshPart.CastShadow
+	replacement.Anchored = meshPart.Anchored
+	replacement.CanCollide = meshPart.CanCollide
+	replacement.CanTouch = meshPart.CanTouch
+	replacement.CanQuery = meshPart.CanQuery
+	replacement.CollisionGroup = meshPart.CollisionGroup
+	replacement.Massless = meshPart.Massless
+	for attrName, attrVal in meshPart:GetAttributes() do
+		replacement:SetAttribute(attrName, attrVal)
+	end
+	for _, child in meshPart:GetChildren() do
+		child.Parent = replacement
+	end
+	local parentModel = meshPart.Parent
+	replacement.Parent = parentModel
+	if parentModel ~= nil and parentModel:IsA("Model") and parentModel.PrimaryPart == meshPart then
+		parentModel.PrimaryPart = replacement
+	end
+	meshPart:Destroy()
+	return true
+end
 
 function BlenderMeshLoader.BuildModelFromSpec(spec: AssetMeshSpec): Model
 	local model = Instance.new("Model")
@@ -302,6 +443,8 @@ function BlenderMeshLoader.BuildModelFromSpec(spec: AssetMeshSpec): Model
 		end
 	end
 
+	model:SetAttribute("BlenderCategory", spec.Category)
+	model:SetAttribute("BlenderKey", spec.Name)
 	if spec.Attributes ~= nil then
 		for key, value in spec.Attributes do
 			model:SetAttribute(key, value)
@@ -325,6 +468,7 @@ function BlenderMeshLoader.BuildModelFromSpec(spec: AssetMeshSpec): Model
 		meshPart.Parent = model
 	end
 
+	CollectionService:AddTag(model, HYDRATE_TAG)
 	return model
 end
 
@@ -335,7 +479,19 @@ function BlenderMeshLoader.EnsureAssetsLoaded(): Folder
 	isEnsuring = true
 
 	local ok, result = pcall(function(): Folder
-		local assetsFolder = ensureFolderPath(ReplicatedStorage, { "Assets" })
+		local assetsFolder: Folder
+		if isClientRuntime() then
+			-- Client runtime uses an isolated local folder to avoid mutating or racing with ReplicatedStorage/Assets.
+			if clientAssetsRoot == nil then
+				local localRoot = Instance.new("Folder")
+				localRoot.Name = "ClientBlenderAssets"
+				clientAssetsRoot = localRoot
+			end
+			assetsFolder = clientAssetsRoot :: Folder
+		else
+			assetsFolder = ensureFolderPath(ReplicatedStorage, { "Assets" })
+		end
+
 		local sharedFolder = script.Parent
 		assert(sharedFolder ~= nil, "BlenderMeshLoader must reside under ReplicatedStorage/Shared")
 		local dataFolder = sharedFolder:WaitForChild("BlenderMeshData", 10)
@@ -366,6 +522,7 @@ function BlenderMeshLoader.EnsureAssetsLoaded(): Folder
 			end
 		end
 
+		indexTemplateFolder(assetsFolder)
 		return assetsFolder
 	end)
 
@@ -374,6 +531,117 @@ function BlenderMeshLoader.EnsureAssetsLoaded(): Folder
 		error(`BlenderMeshLoader.EnsureAssetsLoaded failed: {result}`, 2)
 	end
 	return result
+end
+
+function BlenderMeshLoader.HydrateModel(model: Model): boolean
+	if not model:IsA("Model") then
+		return false
+	end
+	if clientAssetsRoot ~= nil and model:IsDescendantOf(clientAssetsRoot) then
+		return false
+	end
+	local rsAssets = ReplicatedStorage:FindFirstChild("Assets")
+	if rsAssets ~= nil and model:IsDescendantOf(rsAssets) then
+		return false
+	end
+
+	local category = model:GetAttribute("BlenderCategory")
+	local key = model:GetAttribute("BlenderKey")
+	if type(category) ~= "string" or type(key) ~= "string" then
+		return false
+	end
+
+	local cacheKey = getTemplateKey(category, key)
+	local templateParts = clientTemplateCache[cacheKey]
+	if templateParts == nil then
+		BlenderMeshLoader.EnsureAssetsLoaded()
+		templateParts = clientTemplateCache[cacheKey]
+	end
+	if templateParts == nil then
+		return false
+	end
+
+	local hydratedAny = false
+	for _, child in model:GetChildren() do
+		if child:IsA("MeshPart") then
+			local tmpl = templateParts[child.Name]
+			if tmpl ~= nil and hydrateMeshPart(child, tmpl) then
+				hydratedAny = true
+			end
+		end
+	end
+
+	if watchedModels[model] == nil then
+		local childConn = model.ChildAdded:Connect(function(child)
+			if child:IsA("MeshPart") then
+				local tmpl = templateParts[child.Name]
+				if tmpl ~= nil then
+					hydrateMeshPart(child, tmpl)
+				end
+			end
+		end)
+		watchedModels[model] = childConn
+		model.Destroying:Once(function()
+			local conn = watchedModels[model]
+			if conn ~= nil then
+				conn:Disconnect()
+				watchedModels[model] = nil
+			end
+		end)
+	end
+
+	return hydratedAny
+end
+
+local function trackHydratableInstance(inst: Instance)
+	if not inst:IsA("Model") then
+		return
+	end
+	if clientAssetsRoot ~= nil and inst:IsDescendantOf(clientAssetsRoot) then
+		return
+	end
+	if inst:IsDescendantOf(Workspace) then
+		task.spawn(BlenderMeshLoader.HydrateModel, inst)
+		return
+	end
+	if watchedAncestry[inst] ~= nil then
+		return
+	end
+	local conn = inst.AncestryChanged:Connect(function()
+		if inst:IsDescendantOf(Workspace) then
+			local activeConn = watchedAncestry[inst]
+			if activeConn ~= nil then
+				activeConn:Disconnect()
+				watchedAncestry[inst] = nil
+			end
+			task.spawn(BlenderMeshLoader.HydrateModel, inst)
+		end
+	end)
+	watchedAncestry[inst] = conn
+	inst.Destroying:Once(function()
+		local activeConn = watchedAncestry[inst]
+		if activeConn ~= nil then
+			activeConn:Disconnect()
+			watchedAncestry[inst] = nil
+		end
+	end)
+end
+
+function BlenderMeshLoader.StartClientHydrator(): ()
+	if not isClientRuntime() then
+		return
+	end
+	if hydratorStarted then
+		return
+	end
+	hydratorStarted = true
+
+	BlenderMeshLoader.EnsureAssetsLoaded()
+
+	for _, inst in CollectionService:GetTagged(HYDRATE_TAG) do
+		trackHydratableInstance(inst)
+	end
+	hydratorConnection = CollectionService:GetInstanceAddedSignal(HYDRATE_TAG):Connect(trackHydratableInstance)
 end
 
 return BlenderMeshLoader
