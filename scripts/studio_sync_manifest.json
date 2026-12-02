@@ -75,6 +75,21 @@
     "className": "ModuleScript"
   },
   {
+    "localPath": "src/shared/BlenderMeshData/AnomaliesKitData.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/BlenderMeshData/AnomaliesKitData",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/BlenderMeshData/HeroAssetsData.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/BlenderMeshData/HeroAssetsData",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/BlenderMeshLoader.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/BlenderMeshLoader",
+    "className": "ModuleScript"
+  },
+  {
     "localPath": "src/shared/Config/EconomyConfig.luau",
     "dataModelPath": "ReplicatedStorage/Shared/Config/EconomyConfig",
     "className": "ModuleScript"
