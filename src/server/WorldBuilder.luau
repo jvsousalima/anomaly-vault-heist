@@ -427,22 +427,22 @@ local function buildHub(): Folder
 	end
 	kiosk.Parent = hub
 
-	-- Tech Pillars in perimeter gaps + floating Ceiling Ring
+	-- Tech Pillars & narrow gap piers strictly centered in dead gaps between Sectors/Bases
+	-- (keeps 100% unobstructed clearance on every Sector ReturnCorridor mouth)
 	local pillarsFolder = Instance.new("Folder")
 	pillarsFolder.Name = "TechPillars"
 	pillarsFolder.Parent = hub
 
-	for idx, ang in ipairs({ -92, -57, -19, 19, 57, 92, 122.4, 151.2, 180.0, 208.8, 237.6 }) do
+	for idx, ang in ipairs({ -94.25, -57.25, -19.25, 18.75, 56.75, 94.0, 122.4, 151.2, 180.0, 208.8, 237.6 }) do
 		local dir = dirFromNorth(ang)
-		local pCF = CFrame.lookAt(dir * (HUB_RADIUS - 1.5), Vector3.new(0, 0, 0))
-		makePart(pillarsFolder, `PillarPlinth_{idx}`, Vector3.new(3.4, 1.4, 3.4), pCF * CFrame.new(0, 0.7, 0), PALETTE.HubTrim, Enum.Material.Metal, true)
-		local col = makePart(pillarsFolder, `PillarShaft_{idx}`, Vector3.new(2.2, 23.0, 2.2), pCF * CFrame.new(0, 12.9, 0), Color3.fromRGB(48, 58, 78), Enum.Material.SmoothPlastic, true)
-		makePart(pillarsFolder, `PillarStrip_{idx}`, Vector3.new(0.45, 20.0, 0.35), pCF * CFrame.new(0, 12.5, -1.16), PALETTE.HubCyan, Enum.Material.Neon, false)
-		makePart(pillarsFolder, `RoofStrut_{idx}`, Vector3.new(1.8, 1.4, 13.5), CFrame.lookAt(dir * 41.0 + Vector3.new(0, 25.0, 0), Vector3.new(0, 25.0, 0)), Color3.fromRGB(46, 56, 76), Enum.Material.Metal, false)
-		-- Curved Hub perimeter curtain wall closing small gaps between Sectors/Bases (set slightly behind pillars)
-		local wallWidth = if ang == 92 or ang == -92 then 12.0 else 8.6
-		makePart(pillarsFolder, `PerimeterCurtain_{idx}`, Vector3.new(wallWidth, 14.0, 1.4), CFrame.lookAt(dir * (HUB_RADIUS + 1.0) + Vector3.new(0, 7.0, 0), Vector3.new(0, 7.0, 0)), Color3.fromRGB(36, 44, 62), Enum.Material.SmoothPlastic, true)
-		makePart(pillarsFolder, `PerimeterCurtainNeon_{idx}`, Vector3.new(wallWidth - 2.6, 0.28, 0.2), CFrame.lookAt(dir * (HUB_RADIUS + 0.25) + Vector3.new(0, 10.2, 0), Vector3.new(0, 10.2, 0)), PALETTE.HubCyan, Enum.Material.Neon, false)
+		local pCF = CFrame.lookAt(dir * (HUB_RADIUS + 0.2), Vector3.new(0, 0, 0))
+		makePart(pillarsFolder, `PillarPlinth_{idx}`, Vector3.new(1.8, 1.4, 2.2), pCF * CFrame.new(0, 0.7, 0), PALETTE.HubTrim, Enum.Material.Metal, true)
+		local col = makePart(pillarsFolder, `PillarShaft_{idx}`, Vector3.new(1.4, 23.0, 1.8), pCF * CFrame.new(0, 12.9, 0), Color3.fromRGB(48, 58, 78), Enum.Material.SmoothPlastic, true)
+		makePart(pillarsFolder, `PillarStrip_{idx}`, Vector3.new(0.38, 20.0, 0.3), pCF * CFrame.new(0, 12.5, -0.95), PALETTE.HubCyan, Enum.Material.Neon, false)
+		makePart(pillarsFolder, `RoofStrut_{idx}`, Vector3.new(1.5, 1.4, 14.5), CFrame.lookAt(dir * 41.8 + Vector3.new(0, 25.0, 0), Vector3.new(0, 25.0, 0)), Color3.fromRGB(46, 56, 76), Enum.Material.Metal, false)
+		-- Narrow exterior gap pier behind pillar sealing sightlines without touching any return mouth
+		local curtainW = if math.abs(ang) < 80 then 4.2 else 2.2
+		makePart(pillarsFolder, `PerimeterCurtain_{idx}`, Vector3.new(curtainW, 14.0, 1.4), CFrame.lookAt(dir * (HUB_RADIUS + 2.2) + Vector3.new(0, 7.0, 0), Vector3.new(0, 7.0, 0)), Color3.fromRGB(36, 44, 62), Enum.Material.SmoothPlastic, true)
 		if idx % 2 == 1 then
 			createPointLight(col, Color3.fromRGB(175, 225, 255), 1.15, 55)
 		end
@@ -758,31 +758,36 @@ local function buildSectorShell(sectorModel: Model, sectorFrame: CFrame, theme: 
 	makePart(sectorModel, "SectorFloor", Vector3.new(30.0, 2.0, SECTOR_LENGTH - 12.0), sectorFrame * CFrame.new(0.0, -1.0, -(14.0 + (SECTOR_LENGTH - 12.0) * 0.5)), theme.FloorColor, Enum.Material.SmoothPlastic, true)
 	makePart(sectorModel, "ReturnLaneStripe", Vector3.new(2.2, 0.08, SECTOR_LENGTH - 6.0), sectorFrame * CFrame.new(-10.0, 0.04, -(SECTOR_LENGTH * 0.5)), PALETTE.ReturnGreen, Enum.Material.Neon, false)
 
-	makePart(sectorModel, "LeftOuterWall", Vector3.new(1.2, 16.5, SECTOR_LENGTH), sectorFrame * CFrame.new(-14.1, 8.25, -(SECTOR_LENGTH * 0.5 + 0.5)), theme.WallColor, Enum.Material.SmoothPlastic, true)
-	makePart(sectorModel, "LeftWallNeon", Vector3.new(0.2, 0.45, SECTOR_LENGTH - 4.0), sectorFrame * CFrame.new(-13.4, 9.8, -(SECTOR_LENGTH * 0.5 + 0.5)), PALETTE.ReturnGreen, Enum.Material.Neon, false)
+	makePart(sectorModel, "LeftOuterWall", Vector3.new(1.0, 16.5, SECTOR_LENGTH), sectorFrame * CFrame.new(-14.35, 8.25, -(SECTOR_LENGTH * 0.5 + 0.5)), theme.WallColor, Enum.Material.SmoothPlastic, true)
+	makePart(sectorModel, "LeftWallNeon", Vector3.new(0.2, 0.45, SECTOR_LENGTH - 4.0), sectorFrame * CFrame.new(-13.75, 10.2, -(SECTOR_LENGTH * 0.5 + 0.5)), PALETTE.ReturnGreen, Enum.Material.Neon, false)
 
 	if theme.HasSecretVault then
-		makePart(sectorModel, "RightOuterWallFront", Vector3.new(1.2, 16.5, 74.0), sectorFrame * CFrame.new(13.9, 8.25, -37.5), theme.WallColor, Enum.Material.SmoothPlastic, true)
-		makePart(sectorModel, "RightOuterWallBack", Vector3.new(1.2, 16.5, 42.0), sectorFrame * CFrame.new(13.9, 8.25, -109.5), theme.WallColor, Enum.Material.SmoothPlastic, true)
+		-- Exact non-overlapping wall segments framing SecretDoor alcove at Z = -74.0 .. -88.0
+		makePart(sectorModel, "RightOuterWallFront", Vector3.new(1.2, 16.5, 73.5), sectorFrame * CFrame.new(13.9, 8.25, -37.25), theme.WallColor, Enum.Material.SmoothPlastic, true)
+		makePart(sectorModel, "RightOuterWallBack", Vector3.new(1.2, 16.5, 42.5), sectorFrame * CFrame.new(13.9, 8.25, -109.25), theme.WallColor, Enum.Material.SmoothPlastic, true)
 		makePart(sectorModel, "RightAlcoveHeader", Vector3.new(1.2, 6.5, 14.0), sectorFrame * CFrame.new(13.9, 13.25, -81.0), theme.WallColor, Enum.Material.SmoothPlastic, true)
+		makePart(sectorModel, "RightWallNeonFront", Vector3.new(0.2, 0.45, 71.0), sectorFrame * CFrame.new(13.2, 9.8, -38.0), theme.AccentColor, Enum.Material.Neon, false)
+		makePart(sectorModel, "RightWallNeonBack", Vector3.new(0.2, 0.45, 40.0), sectorFrame * CFrame.new(13.2, 9.8, -108.5), theme.AccentColor, Enum.Material.Neon, false)
+		makePart(sectorModel, "RightWallNeonHeader", Vector3.new(0.2, 0.4, 14.0), sectorFrame * CFrame.new(13.2, 10.6, -81.0), Color3.fromRGB(255, 65, 85), Enum.Material.Neon, false)
 	else
 		makePart(sectorModel, "RightOuterWall", Vector3.new(1.2, 16.5, SECTOR_LENGTH), sectorFrame * CFrame.new(13.9, 8.25, -(SECTOR_LENGTH * 0.5 + 0.5)), theme.WallColor, Enum.Material.SmoothPlastic, true)
+		makePart(sectorModel, "RightWallNeon", Vector3.new(0.2, 0.45, SECTOR_LENGTH - 4.0), sectorFrame * CFrame.new(13.2, 9.8, -(SECTOR_LENGTH * 0.5 + 0.5)), theme.AccentColor, Enum.Material.Neon, false)
 	end
-	makePart(sectorModel, "RightWallNeon", Vector3.new(0.2, 0.45, SECTOR_LENGTH - 4.0), sectorFrame * CFrame.new(13.2, 9.8, -(SECTOR_LENGTH * 0.5 + 0.5)), theme.AccentColor, Enum.Material.Neon, false)
 	makePart(sectorModel, "BackWall", Vector3.new(29.2, 16.5, 1.5), sectorFrame * CFrame.new(0.0, 8.25, -(SECTOR_LENGTH + 0.5)), theme.WallColor, Enum.Material.SmoothPlastic, true)
 
 	for _, seg in ipairs({ { name = "Divider1", z0 = 2.0, z1 = 58.0 }, { name = "Divider2", z0 = 68.0, z1 = 114.0 } }) do
 		local len = seg.z1 - seg.z0
 		local mid = (seg.z0 + seg.z1) * 0.5
-		makePart(sectorModel, `{seg.name}_Base`, Vector3.new(0.9, 4.4, len), sectorFrame * CFrame.new(-6.0, 2.2, -mid), theme.WallColor, Enum.Material.Metal, true)
-		makePart(sectorModel, `{seg.name}_Glass`, Vector3.new(0.3, 5.2, len), sectorFrame * CFrame.new(-6.0, 7.0, -mid), Color3.fromRGB(165, 235, 255), Enum.Material.Glass, true, 0.68, nil, false)
+		makePart(sectorModel, `{seg.name}_Base`, Vector3.new(0.8, 4.4, len), sectorFrame * CFrame.new(-5.85, 2.2, -mid), theme.WallColor, Enum.Material.Metal, true)
+		makePart(sectorModel, `{seg.name}_Glass`, Vector3.new(0.3, 5.2, len), sectorFrame * CFrame.new(-5.85, 7.0, -mid), Color3.fromRGB(165, 235, 255), Enum.Material.Glass, true, 0.68, nil, false)
 	end
 
-	makePart(sectorModel, "FacadePillarBetween", Vector3.new(2.6, 14.2, 2.8), sectorFrame * CFrame.new(-4.8, 7.1, -0.8), theme.WallColor, Enum.Material.Metal, true)
+	makePart(sectorModel, "FacadePillarBetween", Vector3.new(2.2, 14.2, 2.8), sectorFrame * CFrame.new(-4.6, 7.1, -0.8), theme.WallColor, Enum.Material.Metal, true)
 	makePart(sectorModel, "FacadePillarRight", Vector3.new(5.6, 14.2, 2.8), sectorFrame * CFrame.new(11.3, 7.1, -0.8), theme.WallColor, Enum.Material.Metal, true)
-	local returnHeader = makePart(sectorModel, "ReturnExitHeader", Vector3.new(8.4, 4.0, 2.8), sectorFrame * CFrame.new(-10.0, 12.2, -0.8), theme.WallColor, Enum.Material.Metal, true)
-	local exitSignPos = (sectorFrame * CFrame.new(-10.0, 12.2, 0.7)).Position
-	local _, exitBg = createSignBoard(returnHeader, "ReturnExitSign", Vector3.new(7.2, 2.4, 0.35), CFrame.lookAt(exitSignPos, Vector3.new(0, exitSignPos.Y, 0)), Enum.NormalId.Front, Vector2.new(360, 120), PALETTE.ReturnGreen, 10)
+	local returnHeader = makePart(sectorModel, "ReturnExitHeader", Vector3.new(8.8, 4.0, 2.8), sectorFrame * CFrame.new(-10.0, 12.2, -0.8), theme.WallColor, Enum.Material.Metal, true)
+	-- Flush-aligned with ReturnExitHeader (Front face points +Z_sector into Hub, zero header clipping)
+	local exitSignCF = sectorFrame * CFrame.new(-10.0, 12.2, 0.85) * CFrame.Angles(0, math.pi, 0)
+	local _, exitBg = createSignBoard(returnHeader, "ReturnExitSign", Vector3.new(7.2, 2.4, 0.35), exitSignCF, Enum.NormalId.Front, Vector2.new(360, 120), PALETTE.ReturnGreen, 10)
 	createTextLabel(exitBg, "ExitLabel", "SAÍDA -> HUB", UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8), PALETTE.ReturnGreen)
 
 	for idx, rz in ipairs({ 20, 44, 68, 92, 116 }) do
