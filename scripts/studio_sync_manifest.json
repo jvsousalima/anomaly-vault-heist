@@ -1,0 +1,197 @@
+[
+  {
+    "localPath": "src/shared/Packages/Signal.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/Signal",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/Trove.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/Trove",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/Spring.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/Spring",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/CameraShaker.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/CameraShaker",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/IconLibrary.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/IconLibrary",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/SoundVFXLibrary.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/SoundVFXLibrary",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/UIKit.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/UIKit",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/AtmospherePresets.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/AtmospherePresets",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/WorldBuilderKit.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/WorldBuilderKit",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Packages/ZoneTracker.luau",
+    "dataModelPath": "ReplicatedStorage/Packages/ZoneTracker",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/UI/StudUI.luau",
+    "dataModelPath": "ReplicatedStorage/UI/StudUI",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/UI/StudMotion.luau",
+    "dataModelPath": "ReplicatedStorage/UI/StudMotion",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/UI/CheckUIIcons.luau",
+    "dataModelPath": "ReplicatedStorage/UI/CheckUIIcons",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/EconomyMath.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/EconomyMath",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/RateLimiter.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/RateLimiter",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Config/EconomyConfig.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/Config/EconomyConfig",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Config/AnomaliesConfig.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/Config/AnomaliesConfig",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Config/SectorsConfig.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/Config/SectorsConfig",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Config/EventsConfig.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/Config/EventsConfig",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/shared/Config/MonetizationConfig.luau",
+    "dataModelPath": "ReplicatedStorage/Shared/Config/MonetizationConfig",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/WorldBuilder.luau",
+    "dataModelPath": "ServerScriptService/WorldBuilder",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/RemoteBootstrap.luau",
+    "dataModelPath": "ServerScriptService/Services/RemoteBootstrap",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/DataService.luau",
+    "dataModelPath": "ServerScriptService/Services/DataService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/EconomyService.luau",
+    "dataModelPath": "ServerScriptService/Services/EconomyService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/BaseService.luau",
+    "dataModelPath": "ServerScriptService/Services/BaseService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/ExtractionService.luau",
+    "dataModelPath": "ServerScriptService/Services/ExtractionService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/SecurityAIService.luau",
+    "dataModelPath": "ServerScriptService/Services/SecurityAIService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/GlobalEventService.luau",
+    "dataModelPath": "ServerScriptService/Services/GlobalEventService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/MonetizationService.luau",
+    "dataModelPath": "ServerScriptService/Services/MonetizationService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/TradeService.luau",
+    "dataModelPath": "ServerScriptService/Services/TradeService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Services/RetentionService.luau",
+    "dataModelPath": "ServerScriptService/Services/RetentionService",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/server/Main.server.luau",
+    "dataModelPath": "ServerScriptService/Main",
+    "className": "Script"
+  },
+  {
+    "localPath": "src/client/UIBuilder.luau",
+    "dataModelPath": "StarterPlayer/StarterPlayerScripts/UIBuilder",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/client/Controllers/HUDController.luau",
+    "dataModelPath": "StarterPlayer/StarterPlayerScripts/Controllers/HUDController",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/client/Controllers/MenuController.luau",
+    "dataModelPath": "StarterPlayer/StarterPlayerScripts/Controllers/MenuController",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/client/Controllers/TradeController.luau",
+    "dataModelPath": "StarterPlayer/StarterPlayerScripts/Controllers/TradeController",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/client/Controllers/ExtractionFeedbackController.luau",
+    "dataModelPath": "StarterPlayer/StarterPlayerScripts/Controllers/ExtractionFeedbackController",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/client/Controllers/BaseVisualController.luau",
+    "dataModelPath": "StarterPlayer/StarterPlayerScripts/Controllers/BaseVisualController",
+    "className": "ModuleScript"
+  },
+  {
+    "localPath": "src/client/Main.client.luau",
+    "dataModelPath": "StarterPlayer/StarterPlayerScripts/Main",
+    "className": "LocalScript"
+  }
+]
